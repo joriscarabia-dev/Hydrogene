@@ -23,21 +23,48 @@ jobs:
           node-version: 24
           cache: npm
 
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install dependencies
         run: npm ci
 
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Build
+      - name: Build web app
         run: npm run build
 
-      - name: Package dist
+      - name: Package web dist
         run: |
           cd dist
-          zip -r ../hydrogene-${{ github.ref_name }}.zip .
+          zip -r ../hydrogene-web-${{ github.ref_name }}.zip .
           cd ..
-          echo "Archive créée : hydrogene-${{ github.ref_name }}.zip ($(du -h hydrogene-${{ github.ref_name }}.zip | cut -f1))"
+          echo "Archive web : hydrogene-web-${{ github.ref_name }}.zip ($(du -h hydrogene-web-${{ github.ref_name }}.zip | cut -f1))"
+
+      - name: Add Android platform
+        run: npx cap add android
+
+      - name: Sync web assets to Android
+        run: npx cap sync android
+
+      - name: Build APK (debug)
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          echo "APK généré : $(find app/build/outputs/apk -name '*.apk' -exec du -h {} \;)"
+
+      - name: Rename APK
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk hydrogene-${{ github.ref_name }}.apk
+          echo "APK : hydrogene-${{ github.ref_name }}.apk ($(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1))"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -48,9 +75,12 @@ jobs:
 
             Application éducative — Échelles cosmiques & Signatures spectrales.
 
-            ### Contenu de l'archive
-            Téléchargez `hydrogene-${{ github.ref_name }}.zip`, extrayez-le, et ouvrez `index.html`
-            dans un navigateur, ou servez le dossier avec cualquier serveur statique :
+            ### 📱 Application Android (APK)
+            Téléchargez **`hydrogene-${{ github.ref_name }}.apk`** et installez-le sur votre appareil Android.
+            _(Autorisez l'installation depuis des sources inconnues dans les paramètres de sécurité.)_
+
+            ### 🌐 Version web
+            Téléchargez **`hydrogene-web-${{ github.ref_name }}.zip`**, extrayez-le, et servez le dossier :
 
             ```bash
             npx serve .
@@ -64,8 +94,9 @@ jobs:
 
             ### CI/CD
             - CI automatique sur chaque PR (typecheck + build)
-            - Release automatique à chaque tag `v*`
+            - Release automatique à chaque tag `v*` (APK + web)
           files: |
-            hydrogene-${{ github.ref_name }}.zip
+            hydrogene-${{ github.ref_name }}.apk
+            hydrogene-web-${{ github.ref_name }}.zip
           draft: false
           prerelease: false
