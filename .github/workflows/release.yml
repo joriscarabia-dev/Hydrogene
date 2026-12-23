@@ -1,0 +1,71 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build & Publish Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: npm run build
+
+      - name: Package dist
+        run: |
+          cd dist
+          zip -r ../hydrogene-${{ github.ref_name }}.zip .
+          cd ..
+          echo "Archive créée : hydrogene-${{ github.ref_name }}.zip ($(du -h hydrogene-${{ github.ref_name }}.zip | cut -f1))"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "⚛ Hydrogène ${{ github.ref_name }}"
+          body: |
+            ## ⚛ Hydrogène ${{ github.ref_name }}
+
+            Application éducative — Échelles cosmiques & Signatures spectrales.
+
+            ### Contenu de l'archive
+            Téléchargez `hydrogene-${{ github.ref_name }}.zip`, extrayez-le, et ouvrez `index.html`
+            dans un navigateur, ou servez le dossier avec cualquier serveur statique :
+
+            ```bash
+            npx serve .
+            # ou
+            python3 -m http.server
+            ```
+
+            ### Fonctionnalités
+            - 🔭 **Échelles cosmiques** : visualisation interactive de 10⁻³⁵ m à 10²⁷ m
+            - 🌈 **Signatures spectrales** : tableau périodique avec raies d'émission réelles (NIST)
+
+            ### CI/CD
+            - CI automatique sur chaque PR (typecheck + build)
+            - Release automatique à chaque tag `v*`
+          files: |
+            hydrogene-${{ github.ref_name }}.zip
+          draft: false
+          prerelease: false

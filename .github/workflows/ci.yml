@@ -38,3 +38,10 @@ jobs:
           test -f dist/index.html
           test -d dist/assets
           echo "Build OK — $(du -sh dist | cut -f1)"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: hydrogene-dist
+          path: dist
+          retention-days: 30
