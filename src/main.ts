@@ -1,5 +1,5 @@
 import './style.css';
-import { ScalesView } from './views/scalesView';
+import { CosmicObserverView } from './views/cosmicObserverView';
 import { SpectraView } from './views/spectraView';
 
 type ViewName = 'scales' | 'spectra';
@@ -7,7 +7,7 @@ type ViewName = 'scales' | 'spectra';
 class App {
   private root: HTMLElement;
   private currentView: ViewName = 'scales';
-  private scalesView: ScalesView | null = null;
+  private scalesView: CosmicObserverView | null = null;
   private spectraView: SpectraView | null = null;
   private contentArea: HTMLElement;
 
@@ -25,8 +25,8 @@ class App {
           </div>
           <nav class="app-nav">
             <button class="nav-btn active" data-view="scales">
-              <span class="nav-icon">🔭</span>
-              Échelles cosmiques
+              <span class="nav-icon">🌌</span>
+              Cosmic Observer
             </button>
             <button class="nav-btn" data-view="spectra">
               <span class="nav-icon">🌈</span>
@@ -79,7 +79,7 @@ class App {
     // Création de la nouvelle vue
     this.contentArea.innerHTML = '';
     if (view === 'scales') {
-      this.scalesView = new ScalesView(this.contentArea);
+      this.scalesView = new CosmicObserverView(this.contentArea);
     } else {
       this.spectraView = new SpectraView(this.contentArea);
     }
