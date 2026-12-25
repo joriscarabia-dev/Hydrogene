@@ -60,17 +60,40 @@ jobs:
       - name: Sync web assets to Android
         run: npx cap sync android
 
-      - name: Build APK (debug)
+      - name: Build APK (release, unsigned)
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
-          echo "APK généré : $(find app/build/outputs/apk -name '*.apk' -exec du -h {} \;)"
+          ./gradlew assembleRelease --no-daemon
+          echo "APK non signé : $(find app/build/outputs/apk/release -name '*.apk' -exec du -h {} \;)"
 
-      - name: Rename APK
+      - name: Decode signing keystore
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk hydrogene-${{ github.ref_name }}.apk
-          echo "APK : hydrogene-${{ github.ref_name }}.apk ($(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1))"
+          echo "${{ secrets.HYDROGENE_KEYSTORE_BASE64 }}" | base64 -d > /tmp/hydrogene-release.p12
+          echo "Keystore décodé : $(ls -la /tmp/hydrogene-release.p12)"
+
+      - name: Sign APK with release keystore
+        run: |
+          APK_UNSIGNED=$(find android/app/build/outputs/apk/release -name 'app-release-unsigned.apk' -o -name 'app-release.apk' | head -1)
+          echo "APK à signer : $APK_UNSIGNED"
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -1)
+          echo "apksigner : $APKSIGNER"
+          # Signer avec le keystore persistant
+          $APKSIGNER sign \
+            --ks /tmp/hydrogene-release.p12 \
+            --ks-type PKCS12 \
+            --ks-pass pass:${{ secrets.HYDROGENE_KEYSTORE_PASSWORD }} \
+            --key-pass pass:${{ secrets.HYDROGENE_KEY_PASSWORD }} \
+            --ks-key-alias hydrogene \
+            --out hydrogene-${{ github.ref_name }}.apk \
+            "$APK_UNSIGNED"
+          echo "APK signé : hydrogene-${{ github.ref_name }}.apk ($(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1))"
+
+      - name: Verify APK signature
+        run: |
+          APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -1)
+          $APKSIGNER verify --print-certs hydrogene-${{ github.ref_name }}.apk
+          echo "✅ Signature vérifiée"
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -85,6 +108,10 @@ jobs:
             Téléchargez **`hydrogene-${{ github.ref_name }}.apk`** et installez-le sur votre appareil Android.
             _(Autorisez l'installation depuis des sources inconnues dans les paramètres de sécurité.)_
 
+            > ⚠️ **Mise à jour** : si vous aviez installé une version précédente signée avec une autre clé,
+            > désinstallez-la d'abord, puis installez cette version. Les versions suivantes se mettront
+            > à jour normalement par-dessus.
+
             ### 🌐 Version web
             Téléchargez **`hydrogene-web-${{ github.ref_name }}.zip`**, extrayez-le, et servez le dossier :
 
@@ -95,12 +122,12 @@ jobs:
             ```
 
             ### Fonctionnalités
-            - 🔭 **Échelles cosmiques** : visualisation interactive de 10⁻³⁵ m à 10²⁷ m
-            - 🌈 **Signatures spectrales** : tableau périodique avec raies d'émission réelles (NIST)
+            - 🔭 **Échelles cosmiques** : visualisation immersive de 10⁻³⁵ m à 10²⁷ m, musique générative, temps de lumière
+            - 🌈 **Signatures spectrales** : tableau périodique complet (118 éléments) avec raies d'émission réelles
 
             ### CI/CD
             - CI automatique sur chaque PR (typecheck + build)
-            - Release automatique à chaque tag `v*` (APK + web)
+            - Release automatique à chaque tag `v*` (APK signé + web)
           files: |
             hydrogene-${{ github.ref_name }}.apk
             hydrogene-web-${{ github.ref_name }}.zip
