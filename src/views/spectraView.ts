@@ -55,17 +55,31 @@ export class SpectraView {
   }
 
   private renderPeriodicTable(): string {
-    // Grille 18 colonnes × 7 lignes
+    // Grille 18 colonnes × 10 lignes (7 principales + séparateur + lanthanides + actinides)
     const cells: string[] = [];
-    const grid: (Element | null)[][] = Array.from({ length: 7 }, () => Array(18).fill(null));
+    const grid: (Element | null)[][] = Array.from({ length: 10 }, () => Array(18).fill(null));
 
     ELEMENTS.forEach((el) => {
       if (el.period <= 7 && el.group >= 1 && el.group <= 18) {
+        // Tableau principal
         grid[el.period - 1][el.group - 1] = el;
+      } else if (el.period === 8) {
+        // Lanthanides : ligne 9 (index 8), colonnes 3-17
+        const lanthIndex = el.atomicNumber - 57; // 0-14
+        grid[8][2 + lanthIndex] = el;
+      } else if (el.period === 9) {
+        // Actinides : ligne 10 (index 9), colonnes 3-17
+        const actIndex = el.atomicNumber - 89; // 0-14
+        grid[9][2 + actIndex] = el;
       }
     });
 
-    for (let period = 0; period < 7; period++) {
+    // Placeholders pour les lanthanides/actinides dans le tableau principal
+    // La (57) en période 6 groupe 3, Ac (89) en période 7 groupe 3
+    const laPlaceholder = ELEMENTS.find((e) => e.symbol === 'La');
+    const acPlaceholder = ELEMENTS.find((e) => e.symbol === 'Ac');
+
+    for (let period = 0; period < 10; period++) {
       for (let group = 0; group < 18; group++) {
         const el = grid[period][group];
         if (el) {
@@ -84,6 +98,36 @@ export class SpectraView {
           `);
         }
       }
+    }
+
+    // Ajouter les marqueurs de renvoi pour lanthanides/actinides dans le tableau principal
+    if (laPlaceholder) {
+      cells.push(`
+        <button
+          class="element-cell element-placeholder"
+          data-symbol="La"
+          style="grid-column:3;grid-row:6;--cat-color:${CATEGORY_COLORS.lanthanide}"
+          title="Lanthanides (57-71) — voir ci-dessous"
+        >
+          <span class="el-number">57-71</span>
+          <span class="el-symbol">La-Lu</span>
+          <span class="el-name">Lanthanides</span>
+        </button>
+      `);
+    }
+    if (acPlaceholder) {
+      cells.push(`
+        <button
+          class="element-cell element-placeholder"
+          data-symbol="Ac"
+          style="grid-column:3;grid-row:7;--cat-color:${CATEGORY_COLORS.actinide}"
+          title="Actinides (89-103) — voir ci-dessous"
+        >
+          <span class="el-number">89-103</span>
+          <span class="el-symbol">Ac-Lr</span>
+          <span class="el-name">Actinides</span>
+        </button>
+      `);
     }
 
     return cells.join('');
