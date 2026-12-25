@@ -11,6 +11,10 @@ permissions:
 env:
   ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
+  KEYSTORE_PATH: /tmp/hydrogene-release.keystore
+  KEYSTORE_PASSWORD: hydrogene2026
+  KEY_PASSWORD: hydrogene2026
+  KEY_ALIAS: hydrogene
 
 jobs:
   release:
@@ -37,6 +41,33 @@ jobs:
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
           echo "SDK Android : $(ls $ANDROID_HOME/platforms/ 2>/dev/null | tr '\n' ' ')"
+
+      - name: Restore signing keystore from cache
+        id: keystore-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ env.KEYSTORE_PATH }}
+          key: hydrogene-signing-keystore-v1
+
+      - name: Generate keystore if missing (first run)
+        if: steps.keystore-cache.outputs.cache-hit != 'true'
+        run: |
+          echo "🔑 Premier run — génération du keystore de signature..."
+          keytool -genkeypair -v \
+            -keystore ${{ env.KEYSTORE_PATH }} \
+            -alias ${{ env.KEY_ALIAS }} \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass ${{ env.KEYSTORE_PASSWORD }} \
+            -keypass ${{ env.KEY_PASSWORD }} \
+            -dname "CN=Hydrogène, OU=Éducation, O=JorisCarabia, L=Paris, ST=FR, C=FR"
+          echo "✅ Keystore généré. Il sera sauvegardé dans le cache pour les prochains builds."
+
+      - name: Save keystore to cache
+        if: steps.keystore-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ env.KEYSTORE_PATH }}
+          key: hydrogene-signing-keystore-v1
 
       - name: Install dependencies
         run: npm ci
@@ -67,24 +98,17 @@ jobs:
           ./gradlew assembleRelease --no-daemon
           echo "APK non signé : $(find app/build/outputs/apk/release -name '*.apk' -exec du -h {} \;)"
 
-      - name: Decode signing keystore
-        run: |
-          echo "${{ secrets.HYDROGENE_KEYSTORE_BASE64 }}" | base64 -d > /tmp/hydrogene-release.p12
-          echo "Keystore décodé : $(ls -la /tmp/hydrogene-release.p12)"
-
-      - name: Sign APK with release keystore
+      - name: Sign APK with persistent keystore
         run: |
           APK_UNSIGNED=$(find android/app/build/outputs/apk/release -name 'app-release-unsigned.apk' -o -name 'app-release.apk' | head -1)
           echo "APK à signer : $APK_UNSIGNED"
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -1)
           echo "apksigner : $APKSIGNER"
-          # Signer avec le keystore persistant
           $APKSIGNER sign \
-            --ks /tmp/hydrogene-release.p12 \
-            --ks-type PKCS12 \
-            --ks-pass pass:${{ secrets.HYDROGENE_KEYSTORE_PASSWORD }} \
-            --key-pass pass:${{ secrets.HYDROGENE_KEY_PASSWORD }} \
-            --ks-key-alias hydrogene \
+            --ks ${{ env.KEYSTORE_PATH }} \
+            --ks-pass pass:${{ env.KEYSTORE_PASSWORD }} \
+            --key-pass pass:${{ env.KEY_PASSWORD }} \
+            --ks-key-alias ${{ env.KEY_ALIAS }} \
             --out hydrogene-${{ github.ref_name }}.apk \
             "$APK_UNSIGNED"
           echo "APK signé : hydrogene-${{ github.ref_name }}.apk ($(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1))"
@@ -110,7 +134,7 @@ jobs:
 
             > ⚠️ **Mise à jour** : si vous aviez installé une version précédente signée avec une autre clé,
             > désinstallez-la d'abord, puis installez cette version. Les versions suivantes se mettront
-            > à jour normalement par-dessus.
+            > à jour normalement par-dessus (même signature persistante via le cache CI).
 
             ### 🌐 Version web
             Téléchargez **`hydrogene-web-${{ github.ref_name }}.zip`**, extrayez-le, et servez le dossier :
@@ -128,6 +152,7 @@ jobs:
             ### CI/CD
             - CI automatique sur chaque PR (typecheck + build)
             - Release automatique à chaque tag `v*` (APK signé + web)
+            - Signature persistante via cache GitHub Actions (mises à jour Android compatibles)
           files: |
             hydrogene-${{ github.ref_name }}.apk
             hydrogene-web-${{ github.ref_name }}.zip
