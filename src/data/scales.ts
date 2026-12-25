@@ -4,6 +4,8 @@ export interface ScaleObject {
   description: string;
   category: ScaleCategory;
   color: string;
+  lightTimeSeconds?: number; // temps mis par la lumière pour parcourir cette distance
+  lightTimeNote?: string; // note contextuelle sur le temps de lumière
 }
 
 export type ScaleCategory =
@@ -163,6 +165,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Distance moyenne entre la Terre et la Lune : environ 384 400 km. La lumière met ~1,3 seconde à la parcourir.',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: 'La lumière met ~1,3 s pour aller de la Terre à la Lune. Quand vous voyez la Lune, vous la voyez telle qu\'elle était il y a 1,3 seconde.',
   },
   {
     name: 'Soleil (rayon)',
@@ -170,6 +173,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Notre étoile : rayon d\'environ 696 000 km, soit 109 fois le rayon terrestre.',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: 'La lumière met ~2,3 s pour traverser le Soleil d\'un bord à l\'autre.',
   },
   {
     name: 'Distance Terre-Soleil (UA)',
@@ -177,6 +181,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Une unité astronomique : ~150 millions de km. La lumière met 8 minutes et 20 secondes du Soleil à la Terre.',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: '⏱️ 8 min 20 s — Le Soleil que vous voyez est tel qu\'il était il y a 8 minutes. S\'il disparaissait, nous ne le saurions qu\' après ce délai.',
   },
   {
     name: 'Orbite de Neptune',
@@ -184,6 +189,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Le rayon de l\'orbite de Neptune, dernière planète du système solaire, est d\'environ 30 UA (4,5 milliards de km).',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: '⏱️ ~4 h — La lumière du Soleil met environ 4 heures pour atteindre Neptune.',
   },
   {
     name: 'Nuage de Oort',
@@ -191,6 +197,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Enveloppe sphérique de comètes entourant le système solaire, jusqu\'à ~1 année-lumière du Soleil.',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: '⏱️ ~1 an — La lumière met environ un an pour traverser le nuage de Oort, aux confins du système solaire.',
   },
   {
     name: 'Étoile la plus proche (Proxima du Centaure)',
@@ -198,6 +205,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Proxima Centauri est à 4,24 années-lumière. C\'est l\'étoile la plus proche du Soleil.',
     category: 'stellaire',
     color: '#3498db',
+    lightTimeNote: '⏱️ 4,24 ans — La lumière de Proxima met plus de 4 ans pour nous atteindre. Nous la voyons telle qu\'elle était il y a 4 ans.',
   },
   // --- Galactique ---
   {
@@ -206,6 +214,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Notre galaxie spirale mesure environ 100 000 années-lumière de diamètre et contient 100 à 400 milliards d\'étoiles.',
     category: 'galactique',
     color: '#9b59b6',
+    lightTimeNote: '⏱️ 100 000 ans — Il faut 100 000 ans à la lumière pour traverser la Voie lactée d\'un bord à l\'autre. Quand vous voyez le centre galactique, vous le voyez tel qu\'il était il y a 26 000 ans.',
   },
   {
     name: 'Distance à Andromède',
@@ -213,6 +222,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'La galaxie d\'Andromède, notre plus proche grande voisine, est à 2,5 millions d\'années-lumière. Elle fusionnera avec la Voie lactée dans ~4 milliards d\'années.',
     category: 'galactique',
     color: '#9b59b6',
+    lightTimeNote: '⏱️ 2,5 millions d\'ans — La lumière d\'Andromède met 2,5 millions d\'années pour nous atteindre. Nous la voyons telle qu\'elle était à l\'aube de l\'humanité.',
   },
   {
     name: 'Amas de la Vierge',
@@ -220,6 +230,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Amas de galaxies comprenant ~1 500 galaxies, dont la Voie lactée est un membre périphérique. Diamètre ~15 millions d\'al.',
     category: 'galactique',
     color: '#9b59b6',
+    lightTimeNote: '⏱️ ~15-60 millions d\'ans — La lumière met des dizaines de millions d\'années pour traverser l\'amas de la Vierge, notre groupe local de galaxies.',
   },
   // --- Cosmologique ---
   {
@@ -228,6 +239,7 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Notre superamas local de galaxies, nommé Laniakea ("ciel immense" en hawaiien). Contient ~100 000 galaxies sur 520 millions d\'al.',
     category: 'cosmologique',
     color: '#e84393',
+    lightTimeNote: '⏱️ ~520 millions d\'ans — La lumière met plus de 500 millions d\'années pour traverser Laniakea, notre superamas. Les dinosaures n\'étaient pas encore apparus quand cette lumière a été émise.',
   },
   {
     name: 'Univers observable',
@@ -235,11 +247,14 @@ export const SCALE_OBJECTS: ScaleObject[] = [
     description: 'Sphère de 93 milliards d\'années-lumière de diamètre centrée sur l\'observateur. Au-delà, la lumière n\'a pas eu le temps de nous atteindre.',
     category: 'cosmologique',
     color: '#e84393',
+    lightTimeNote: '⏱️ 13,8 milliards d\'ans — L\'univers a 13,8 milliards d\'années. La lumière des objets les plus lointains a voyagé pendant presque toute l\'histoire de l\'univers pour nous atteindre. C\'est le fond diffus cosmologique, le "baby picture" de l\'univers.',
   },
 ];
 
 export const MIN_LOG_SIZE = Math.log10(1.616e-35); // ~ -34.8
 export const MAX_LOG_SIZE = Math.log10(8.8e26); // ~ 26.9
+
+const C_LIGHT = 299792458; // vitesse de la lumière en m/s
 
 export function formatSize(meters: number): string {
   if (meters < 1e-9) return `${(meters * 1e12).toPrecision(3)} pm`;
@@ -252,4 +267,25 @@ export function formatSize(meters: number): string {
   if (meters < 9.461e15) return `${(meters / 1.496e11).toPrecision(3)} UA`;
   if (meters < 1e22) return `${(meters / 9.461e15).toPrecision(3)} al`;
   return `${(meters / 9.461e15).toPrecision(3)} al`;
+}
+
+export function lightTimeSeconds(meters: number): number {
+  return meters / C_LIGHT;
+}
+
+export function formatLightTime(meters: number): string {
+  const s = lightTimeSeconds(meters);
+  if (s < 1e-15) return `${(s * 1e18).toPrecision(2)} as`;
+  if (s < 1e-12) return `${(s * 1e15).toPrecision(2)} fs`;
+  if (s < 1e-9) return `${(s * 1e12).toPrecision(2)} ps`;
+  if (s < 1e-6) return `${(s * 1e9).toPrecision(2)} ns`;
+  if (s < 1e-3) return `${(s * 1e6).toPrecision(2)} µs`;
+  if (s < 1) return `${(s * 1e3).toPrecision(2)} ms`;
+  if (s < 60) return `${s.toPrecision(2)} s`;
+  if (s < 3600) return `${(s / 60).toPrecision(2)} min`;
+  if (s < 86400) return `${(s / 3600).toPrecision(2)} h`;
+  if (s < 3.156e7) return `${(s / 86400).toPrecision(2)} jours`;
+  if (s < 3.156e10) return `${(s / 3.156e7).toPrecision(3)} ans`;
+  if (s < 3.156e13) return `${(s / 3.156e7).toPrecision(3)} ans`;
+  return `${(s / 3.156e7).toPrecision(3)} ans`;
 }

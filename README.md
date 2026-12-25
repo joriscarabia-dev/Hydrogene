@@ -6,22 +6,30 @@ Application éducative interactive pour explorer **les échelles de distances da
 
 ### 🔭 Échelles cosmiques
 
-Visualisation interactive sur échelle logarithmique, de la **longueur de Planck** (10⁻³⁵ m) à l'**univers observable** (10²⁷ m) :
+Visualisation interactive et immersive sur échelle logarithmique, de la **longueur de Planck** (10⁻³⁵ m) à l'**univers observable** (10²⁷ m) :
 
 - Plus de 30 objets célestes et microscopiques positionnés sur leur échelle réelle
-- Navigation par curseur, boutons zoom, ou clic direct sur les objets
-- Fiches détaillées pour chaque objet (taille, description, catégorie)
+- Navigation par curseur, boutons zoom, clic direct, ou **auto-tour** automatique
+- **Temps de lumière** affiché pour chaque distance (8 min pour le Soleil, 4,2 ans pour Proxima, 100 000 ans pour la Voie lactée…)
+- **Musique d'ambiance générative** (Web Audio API) qui évolue selon l'échelle explorée
+- Étoiles scintillantes, halos lumineux, transitions fluides
+- Fiches détaillées pour chaque objet (taille, description, temps de lumière, catégorie)
 - Code couleur par catégorie : subatomique, atomique, microscopique, humain, terrestre, stellaire, galactique, cosmologique
 
 ### 🌈 Signatures spectrales
 
-Tableau périodique interactif affichant les **raies d'émission** de chaque élément :
+Tableau périodique **complet (118 éléments)** interactif affichant les **raies d'émission** de chaque élément :
 
-- 20 éléments avec leurs raies spectrales réelles (longueurs d'onde en nanomètres)
+- Les 118 éléments avec leurs raies spectrales (longueurs d'onde en nanomètres)
+- Lanthanides et actinides affichés en dessous du tableau principal
 - Rendu visuel du spectre d'émission sur canvas (couleurs correspondant aux longueurs d'onde)
 - Intensité relative de chaque raie
 - Distinction domaine visible / UV / infrarouge
-- Classification par familles chimiques (alcalins, gaz nobles, métaux de transition, etc.)
+- Classification par familles chimiques (alcalins, gaz nobles, métaux de transition, lanthanides, actinides, etc.)
+
+### 📱 Application Android
+
+Un APK installable est généré automatiquement via **Capacitor** à chaque release.
 
 ## 🚀 Démarrage
 
