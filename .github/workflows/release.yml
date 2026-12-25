@@ -12,9 +12,6 @@ env:
   ANDROID_HOME: /usr/local/lib/android/sdk
   ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
   KEYSTORE_PATH: /tmp/hydrogene-release.keystore
-  KEYSTORE_PASSWORD: hydrogene2026
-  KEY_PASSWORD: hydrogene2026
-  KEY_ALIAS: hydrogene
 
 jobs:
   release:
@@ -40,34 +37,26 @@ jobs:
       - name: Accept Android SDK licenses
         run: |
           yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
-          echo "SDK Android : $(ls $ANDROID_HOME/platforms/ 2>/dev/null | tr '\n' ' ')"
 
-      - name: Restore signing keystore from cache
-        id: keystore-cache
-        uses: actions/cache/restore@v4
-        with:
-          path: ${{ env.KEYSTORE_PATH }}
-          key: hydrogene-signing-keystore-v1
-
-      - name: Generate keystore if missing (first run)
-        if: steps.keystore-cache.outputs.cache-hit != 'true'
+      - name: Setup signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.HYDROGENE_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.HYDROGENE_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.HYDROGENE_KEY_PASSWORD }}
         run: |
-          echo "🔑 Premier run — génération du keystore de signature..."
-          keytool -genkeypair -v \
-            -keystore ${{ env.KEYSTORE_PATH }} \
-            -alias ${{ env.KEY_ALIAS }} \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -storepass ${{ env.KEYSTORE_PASSWORD }} \
-            -keypass ${{ env.KEY_PASSWORD }} \
-            -dname "CN=Hydrogène, OU=Éducation, O=JorisCarabia, L=Paris, ST=FR, C=FR"
-          echo "✅ Keystore généré. Il sera sauvegardé dans le cache pour les prochains builds."
-
-      - name: Save keystore to cache
-        if: steps.keystore-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
-        with:
-          path: ${{ env.KEYSTORE_PATH }}
-          key: hydrogene-signing-keystore-v1
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "🔑 Keystore trouvé dans les secrets GitHub"
+            echo "$KEYSTORE_BASE64" | base64 -d > ${{ env.KEYSTORE_PATH }}
+            echo "KEYSTORE_PASS=$KEYSTORE_PASS" >> "$GITHUB_ENV"
+            echo "KEY_PASS=$KEY_PASS" >> "$GITHUB_ENV"
+          else
+            echo "::error::Keystore manquant ! Ajoutez les secrets GitHub :"
+            echo "::error::1. Allez sur https://github.com/joriscarabia-dev/Hydrogene/settings/secrets/actions"
+            echo "::error::2. Ajoutez HYDROGENE_KEYSTORE_BASE64 (le keystore en base64)"
+            echo "::error::3. Ajoutez HYDROGENE_KEYSTORE_PASSWORD et HYDROGENE_KEY_PASSWORD"
+            echo "::error::Le keystore base64 a été fourni dans la conversation avec l'assistant."
+            exit 1
+          fi
 
       - name: Install dependencies
         run: npm ci
@@ -83,7 +72,6 @@ jobs:
           cd dist
           zip -r ../hydrogene-web-${{ github.ref_name }}.zip .
           cd ..
-          echo "Archive web : hydrogene-web-${{ github.ref_name }}.zip ($(du -h hydrogene-web-${{ github.ref_name }}.zip | cut -f1))"
 
       - name: Add Android platform
         run: npx cap add android
@@ -96,28 +84,24 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleRelease --no-daemon
-          echo "APK non signé : $(find app/build/outputs/apk/release -name '*.apk' -exec du -h {} \;)"
 
-      - name: Sign APK with persistent keystore
+      - name: Sign APK
         run: |
           APK_UNSIGNED=$(find android/app/build/outputs/apk/release -name 'app-release-unsigned.apk' -o -name 'app-release.apk' | head -1)
-          echo "APK à signer : $APK_UNSIGNED"
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -1)
-          echo "apksigner : $APKSIGNER"
           $APKSIGNER sign \
             --ks ${{ env.KEYSTORE_PATH }} \
-            --ks-pass pass:${{ env.KEYSTORE_PASSWORD }} \
-            --key-pass pass:${{ env.KEY_PASSWORD }} \
-            --ks-key-alias ${{ env.KEY_ALIAS }} \
+            --ks-pass pass:${{ env.KEYSTORE_PASS }} \
+            --key-pass pass:${{ env.KEY_PASS }} \
+            --ks-key-alias hydrogene \
             --out hydrogene-${{ github.ref_name }}.apk \
             "$APK_UNSIGNED"
-          echo "APK signé : hydrogene-${{ github.ref_name }}.apk ($(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1))"
+          echo "APK signé : $(du -h hydrogene-${{ github.ref_name }}.apk | cut -f1)"
 
       - name: Verify APK signature
         run: |
           APKSIGNER=$(find $ANDROID_HOME/build-tools -name apksigner | sort -V | tail -1)
-          $APKSIGNER verify --print-certs hydrogene-${{ github.ref_name }}.apk
-          echo "✅ Signature vérifiée"
+          $APKSIGNER verify --print-certs hydrogene-${{ github.ref_name }}.apk | head -5
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
@@ -130,11 +114,6 @@ jobs:
 
             ### 📱 Application Android (APK)
             Téléchargez **`hydrogene-${{ github.ref_name }}.apk`** et installez-le sur votre appareil Android.
-            _(Autorisez l'installation depuis des sources inconnues dans les paramètres de sécurité.)_
-
-            > ⚠️ **Mise à jour** : si vous aviez installé une version précédente signée avec une autre clé,
-            > désinstallez-la d'abord, puis installez cette version. Les versions suivantes se mettront
-            > à jour normalement par-dessus (même signature persistante via le cache CI).
 
             ### 🌐 Version web
             Téléchargez **`hydrogene-web-${{ github.ref_name }}.zip`**, extrayez-le, et servez le dossier :
@@ -146,13 +125,12 @@ jobs:
             ```
 
             ### Fonctionnalités
-            - 🔭 **Échelles cosmiques** : visualisation immersive de 10⁻³⁵ m à 10²⁷ m, musique générative, temps de lumière
-            - 🌈 **Signatures spectrales** : tableau périodique complet (118 éléments) avec raies d'émission réelles
+            - 🌌 **Cosmic Observer** : 8 scènes immersives de la mousse quantique à l'univers observable
+            - 🌈 **Signatures spectrales** : 118 éléments, visualisation UV/Visible/IR
 
             ### CI/CD
-            - CI automatique sur chaque PR (typecheck + build)
+            - CI automatique sur chaque PR
             - Release automatique à chaque tag `v*` (APK signé + web)
-            - Signature persistante via cache GitHub Actions (mises à jour Android compatibles)
           files: |
             hydrogene-${{ github.ref_name }}.apk
             hydrogene-web-${{ github.ref_name }}.zip
