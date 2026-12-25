@@ -2,19 +2,17 @@ import { SCENES, type SceneDef } from './observerScenes';
 import { formatSize, formatLightTime } from '../data/scales';
 import { CosmicAudio, type AudioMood } from '../audio/cosmicAudio';
 
-const MIN_LOG = -35;
+const MIN_LOG = -15;
 const MAX_LOG = 27;
 
-const SCENE_MOODS: AudioMood[] = [
-  'subatomique',
-  'atomique',
-  'microscopique',
-  'humain',
-  'terrestre',
-  'stellaire',
-  'galactique',
-  'cosmologique',
-];
+const SCENE_MOODS: Record<string, AudioMood> = {
+  atome: 'atomique',
+  humain: 'humain',
+  terre: 'terrestre',
+  systeme: 'stellaire',
+  galaxie: 'galactique',
+  univers: 'cosmologique',
+};
 
 export class CosmicObserverView {
   private container: HTMLElement;
@@ -33,16 +31,27 @@ export class CosmicObserverView {
 
   constructor(container: HTMLElement) {
     this.container = container;
-    this.logPosition = 0; // Commencer à l'échelle humaine
-    this.targetLogPosition = 0;
+    this.logPosition = -2; // Commencer à l'échelle humaine
+    this.targetLogPosition = -2;
     this.audio = new CosmicAudio();
 
     this.container.innerHTML = `
       <div class="observer-view">
         <div class="observer-header">
           <h2>🌌 Cosmic Observer</h2>
-          <p>Vous êtes l'observateur. Explorez l'Univers depuis chaque échelle — de la mousse quantique au fond diffus cosmologique.</p>
+          <p>Voyagez dans l'Univers — de l'atome à la toile cosmique</p>
         </div>
+
+        <!-- Navigation par scènes — accès direct -->
+        <div class="scene-nav">
+          ${SCENES.map((s, i) => `
+            <button class="scene-nav-btn" data-scene="${i}" title="${s.name} — ${s.description}">
+              <span class="scene-nav-icon">${s.icon}</span>
+              <span class="scene-nav-name">${s.name}</span>
+            </button>
+          `).join('')}
+        </div>
+
         <div class="observer-toolbar">
           <button class="toolbar-btn" data-action="audio" title="Musique d'ambiance">
             <span class="toolbar-icon">🔇</span>
@@ -58,6 +67,7 @@ export class CosmicObserverView {
             <span class="scale-light">💡 —</span>
           </div>
         </div>
+
         <div class="observer-canvas-wrapper">
           <canvas class="observer-canvas"></canvas>
           <div class="observer-scene-label">
@@ -65,25 +75,25 @@ export class CosmicObserverView {
             <span class="scene-note">—</span>
           </div>
         </div>
+
         <div class="observer-controls">
-          <button class="scale-btn" data-action="zoom-out" title="Dézoomer (voir plus grand)">−</button>
+          <button class="scale-btn" data-action="smaller" title="Échelle plus petite (zoomer)">−</button>
           <input type="range" class="observer-slider"
             min="${MIN_LOG}" max="${MAX_LOG}" step="0.01"
             value="${this.logPosition}" />
-          <button class="scale-btn" data-action="zoom-in" title="Zoomer (voir plus petit)">+</button>
+          <button class="scale-btn" data-action="larger" title="Échelle plus grande (dézoomer)">+</button>
         </div>
         <div class="observer-scale-labels">
-          <span>10⁻³⁵</span>
-          <span>10⁻²⁵</span>
-          <span>10⁻¹⁵</span>
-          <span>10⁻⁵</span>
-          <span>1 m</span>
-          <span>10⁵</span>
-          <span>10¹⁵</span>
-          <span>10²⁵</span>
+          <span>Atome</span>
+          <span>Humain</span>
+          <span>Terre</span>
+          <span>Système solaire</span>
+          <span>Galaxie</span>
+          <span>Univers</span>
         </div>
+
         <div class="observer-info-panel">
-          <div class="info-placeholder">Faites glisser le curseur ou lancez le voyage automatique pour explorer</div>
+          <div class="info-placeholder">Choisissez une échelle ci-dessus ou faites glisser le curseur</div>
         </div>
       </div>
     `;
@@ -95,31 +105,52 @@ export class CosmicObserverView {
 
     this.bindEvents();
     this.resize();
+    this.updateSceneNavActive();
     this.animate();
   }
 
   private bindEvents(): void {
     window.addEventListener('resize', () => this.resize());
 
+    // Navigation par boutons de scènes — accès direct
+    this.container.querySelectorAll('.scene-nav-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const index = parseInt((btn as HTMLElement).dataset.scene!, 10);
+        const scene = SCENES[index];
+        // Aller au milieu de la plage de la scène
+        this.targetLogPosition = (scene.logMin + scene.logMax) / 2;
+        this.slider.value = String(this.targetLogPosition);
+        this.autoTour = false;
+        this.updateAutoTourButton();
+        this.updateSceneNavActive();
+        this.updateInfoPanel();
+      });
+    });
+
     this.slider.addEventListener('input', () => {
       this.targetLogPosition = parseFloat(this.slider.value);
       this.autoTour = false;
       this.updateAutoTourButton();
+      this.updateSceneNavActive();
       this.updateInfoPanel();
     });
 
+    // Boutons +/- INVERSÉS : + = plus grand (dézoomer), - = plus petit (zoomer)
     this.container.querySelectorAll('.scale-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const action = (btn as HTMLElement).dataset.action;
-        const step = 2;
+        const step = 1.5;
         this.autoTour = false;
         this.updateAutoTourButton();
-        if (action === 'zoom-in') {
-          this.targetLogPosition = Math.max(MIN_LOG, this.targetLogPosition - step);
-        } else {
+        if (action === 'larger') {
+          // + = aller vers les GRANDES échelles (dézoomer)
           this.targetLogPosition = Math.min(MAX_LOG, this.targetLogPosition + step);
+        } else {
+          // - = aller vers les PETITES échelles (zoomer)
+          this.targetLogPosition = Math.max(MIN_LOG, this.targetLogPosition - step);
         }
         this.slider.value = String(this.targetLogPosition);
+        this.updateSceneNavActive();
         this.updateInfoPanel();
       });
     });
@@ -149,16 +180,24 @@ export class CosmicObserverView {
       this.updateAutoTourButton();
     });
 
-    // Scroll sur le canvas pour zoomer
+    // Scroll sur le canvas : scroll up = plus grand, scroll down = plus petit
     this.canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.autoTour = false;
       this.updateAutoTourButton();
-      const delta = e.deltaY > 0 ? 0.5 : -0.5;
+      const delta = e.deltaY > 0 ? -0.5 : 0.5;
       this.targetLogPosition = Math.max(MIN_LOG, Math.min(MAX_LOG, this.targetLogPosition + delta));
       this.slider.value = String(this.targetLogPosition);
+      this.updateSceneNavActive();
       this.updateInfoPanel();
     }, { passive: false });
+  }
+
+  private updateSceneNavActive(): void {
+    const { index } = this.getSceneAt(this.targetLogPosition);
+    this.container.querySelectorAll('.scene-nav-btn').forEach((btn, i) => {
+      btn.classList.toggle('active', i === index);
+    });
   }
 
   private updateAutoTourButton(): void {
@@ -189,7 +228,6 @@ export class CosmicObserverView {
         return { scene, index: i, progress };
       }
     }
-    // Dernier scène si on dépasse
     const last = SCENES.length - 1;
     return { scene: SCENES[last], index: last, progress: 1 };
   }
@@ -200,7 +238,7 @@ export class CosmicObserverView {
 
     // Auto-tour
     if (this.autoTour) {
-      this.targetLogPosition += 0.01 * this.autoTourDirection;
+      this.targetLogPosition += 0.008 * this.autoTourDirection;
       if (this.targetLogPosition >= MAX_LOG) {
         this.targetLogPosition = MAX_LOG;
         this.autoTourDirection = -1;
@@ -210,13 +248,14 @@ export class CosmicObserverView {
         this.autoTourDirection = 1;
       }
       this.slider.value = String(this.targetLogPosition);
+      this.updateSceneNavActive();
       this.updateInfoPanel();
     }
 
     // Interpolation fluide
     const diff = this.targetLogPosition - this.logPosition;
     if (Math.abs(diff) > 0.001) {
-      this.logPosition += diff * 0.06;
+      this.logPosition += diff * 0.08;
     } else {
       this.logPosition = this.targetLogPosition;
     }
@@ -228,8 +267,9 @@ export class CosmicObserverView {
   private updateScaleDisplay(): void {
     const sizeEl = this.container.querySelector('.scale-size');
     const lightEl = this.container.querySelector('.scale-light');
-    if (sizeEl) sizeEl.textContent = formatSize(Math.pow(10, this.logPosition));
-    if (lightEl) lightEl.textContent = `💡 ${formatLightTime(Math.pow(10, this.logPosition))}`;
+    const size = Math.pow(10, this.logPosition);
+    if (sizeEl) sizeEl.textContent = formatSize(size);
+    if (lightEl) lightEl.textContent = `💡 ${formatLightTime(size)}`;
   }
 
   private draw(): void {
@@ -237,49 +277,32 @@ export class CosmicObserverView {
     const width = this.canvas.clientWidth;
     const height = this.canvas.clientHeight;
 
-    // Changement de scène : mettre à jour le label et l'audio
+    // Changement de scène : mise à jour immédiate (PAS de cross-fade)
     if (index !== this.currentSceneIndex) {
       this.currentSceneIndex = index;
       this.updateSceneLabel(scene);
-      this.audio.setMood(SCENE_MOODS[index] || 'humain');
+      this.audio.setMood(SCENE_MOODS[scene.id] || 'humain');
       this.updateInfoPanel();
+      this.updateSceneNavActive();
     }
 
-    // Rendu de la scène courante
-    const sc = {
+    // Rendu de la scène courante uniquement — pas de superposition
+    scene.render({
       ctx: this.ctx,
       width,
       height,
       progress,
       time: this.time,
       zoom: 1,
-    };
+    });
 
-    // Si on est proche de la frontière avec la scène suivante, faire un cross-fade
-    const nextScene = SCENES[index + 1];
-    if (nextScene && progress > 0.85) {
-      const fadeProgress = (progress - 0.85) / 0.15;
-
-      // dessiner la scène courante avec opacité réduite
-      this.ctx.globalAlpha = 1 - fadeProgress * 0.7;
-      scene.render(sc);
-
-      // dessiner la scène suivante en fondu
-      this.ctx.globalAlpha = fadeProgress * 0.7;
-      const nextProgress = 0;
-      nextScene.render({ ...sc, progress: nextProgress });
-      this.ctx.globalAlpha = 1;
-    } else {
-      scene.render(sc);
-    }
-
-    // Vignette (assombrissement des bords pour l'immersion)
+    // Vignette légère pour l'immersion (plus subtile qu'avant)
     const vignette = this.ctx.createRadialGradient(
-      width / 2, height / 2, Math.min(width, height) * 0.3,
-      width / 2, height / 2, Math.max(width, height) * 0.7
+      width / 2, height / 2, Math.min(width, height) * 0.4,
+      width / 2, height / 2, Math.max(width, height) * 0.75
     );
     vignette.addColorStop(0, 'rgba(0, 0, 0, 0)');
-    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.5)');
+    vignette.addColorStop(1, 'rgba(0, 0, 0, 0.3)');
     this.ctx.fillStyle = vignette;
     this.ctx.fillRect(0, 0, width, height);
   }
@@ -287,18 +310,18 @@ export class CosmicObserverView {
   private updateSceneLabel(scene: SceneDef): void {
     const nameEl = this.container.querySelector('.scene-name');
     const noteEl = this.container.querySelector('.scene-note');
-    if (nameEl) nameEl.textContent = scene.name;
+    if (nameEl) nameEl.textContent = `${scene.icon} ${scene.name}`;
     if (noteEl) noteEl.textContent = scene.description;
   }
 
   private updateInfoPanel(): void {
-    const { scene, progress } = this.getSceneAt(this.logPosition);
-    const size = Math.pow(10, this.logPosition);
+    const { scene, progress } = this.getSceneAt(this.targetLogPosition);
+    const size = Math.pow(10, this.targetLogPosition);
 
     this.infoPanel.innerHTML = `
       <div class="observer-info-card">
         <div class="observer-info-header">
-          <h3>${scene.name}</h3>
+          <h3>${scene.icon} ${scene.name}</h3>
           <span class="observer-info-scale">${formatSize(size)} · 💡 ${formatLightTime(size)}</span>
         </div>
         <p class="observer-note">${scene.observerNote}</p>

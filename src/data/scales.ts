@@ -257,16 +257,27 @@ export const MAX_LOG_SIZE = Math.log10(8.8e26); // ~ 26.9
 const C_LIGHT = 299792458; // vitesse de la lumière en m/s
 
 export function formatSize(meters: number): string {
-  if (meters < 1e-9) return `${(meters * 1e12).toPrecision(3)} pm`;
-  if (meters < 1e-6) return `${(meters * 1e9).toPrecision(3)} nm`;
-  if (meters < 1e-3) return `${(meters * 1e6).toPrecision(3)} µm`;
-  if (meters < 1) return `${(meters * 1e3).toPrecision(3)} mm`;
-  if (meters < 1e3) return `${meters.toPrecision(3)} m`;
-  if (meters < 1e6) return `${(meters / 1e3).toPrecision(3)} km`;
-  if (meters < 1.496e11) return `${(meters / 1e3).toPrecision(3)} km`;
-  if (meters < 9.461e15) return `${(meters / 1.496e11).toPrecision(3)} UA`;
-  if (meters < 1e22) return `${(meters / 9.461e15).toPrecision(3)} al`;
-  return `${(meters / 9.461e15).toPrecision(3)} al`;
+  if (meters < 1e-9) return `${formatNumber(meters * 1e12)} pm`;
+  if (meters < 1e-6) return `${formatNumber(meters * 1e9)} nm`;
+  if (meters < 1e-3) return `${formatNumber(meters * 1e6)} µm`;
+  if (meters < 1) return `${formatNumber(meters * 1e3)} mm`;
+  if (meters < 1e3) return `${formatNumber(meters)} m`;
+  if (meters < 1e6) return `${formatNumber(meters / 1e3)} km`;
+  if (meters < 1.496e11) return `${formatNumber(meters / 1e3)} km`;
+  if (meters < 9.461e15) return `${formatNumber(meters / 1.496e11)} UA`;
+  const al = meters / 9.461e15;
+  if (al < 1e3) return `${formatNumber(al)} al`;
+  if (al < 1e6) return `${formatNumber(al / 1e3)} 000 al`;
+  if (al < 1e9) return `${formatNumber(al / 1e6)} millions al`;
+  return `${formatNumber(al / 1e9)} milliards al`;
+}
+
+function formatNumber(n: number): string {
+  if (n >= 100) return Math.round(n).toLocaleString('fr-FR');
+  if (n >= 10) return n.toFixed(0);
+  if (n >= 1) return n.toFixed(1);
+  if (n >= 0.1) return n.toFixed(2);
+  return n.toPrecision(2);
 }
 
 export function lightTimeSeconds(meters: number): number {
@@ -275,17 +286,19 @@ export function lightTimeSeconds(meters: number): number {
 
 export function formatLightTime(meters: number): string {
   const s = lightTimeSeconds(meters);
-  if (s < 1e-15) return `${(s * 1e18).toPrecision(2)} as`;
-  if (s < 1e-12) return `${(s * 1e15).toPrecision(2)} fs`;
-  if (s < 1e-9) return `${(s * 1e12).toPrecision(2)} ps`;
-  if (s < 1e-6) return `${(s * 1e9).toPrecision(2)} ns`;
-  if (s < 1e-3) return `${(s * 1e6).toPrecision(2)} µs`;
-  if (s < 1) return `${(s * 1e3).toPrecision(2)} ms`;
-  if (s < 60) return `${s.toPrecision(2)} s`;
-  if (s < 3600) return `${(s / 60).toPrecision(2)} min`;
-  if (s < 86400) return `${(s / 3600).toPrecision(2)} h`;
-  if (s < 3.156e7) return `${(s / 86400).toPrecision(2)} jours`;
-  if (s < 3.156e10) return `${(s / 3.156e7).toPrecision(3)} ans`;
-  if (s < 3.156e13) return `${(s / 3.156e7).toPrecision(3)} ans`;
-  return `${(s / 3.156e7).toPrecision(3)} ans`;
+  if (s < 1e-15) return `${formatNumber(s * 1e18)} as`;
+  if (s < 1e-12) return `${formatNumber(s * 1e15)} fs`;
+  if (s < 1e-9) return `${formatNumber(s * 1e12)} ps`;
+  if (s < 1e-6) return `${formatNumber(s * 1e9)} ns`;
+  if (s < 1e-3) return `${formatNumber(s * 1e6)} µs`;
+  if (s < 1) return `${formatNumber(s * 1e3)} ms`;
+  if (s < 90) return `${formatNumber(s)} s`;
+  if (s < 5400) return `${formatNumber(s / 60)} min`;
+  if (s < 172800) return `${formatNumber(s / 3600)} h`;
+  if (s < 3.156e7) return `${formatNumber(s / 86400)} jours`;
+  const years = s / 3.156e7;
+  if (years < 1e3) return `${formatNumber(years)} ans`;
+  if (years < 1e6) return `${formatNumber(years / 1e3)} 000 ans`;
+  if (years < 1e9) return `${formatNumber(years / 1e6)} millions d'ans`;
+  return `${formatNumber(years / 1e9)} milliards d'ans`;
 }
