@@ -4,16 +4,28 @@ import {
   CATEGORY_COLORS,
   VISIBLE_MIN,
   VISIBLE_MAX,
+  UV_MIN,
+  UV_MAX,
+  IR_MIN,
+  IR_MAX,
   wavelengthToHex,
   wavelengthToRGB,
+  wavelengthToExtendedHex,
+  wavelengthToExtendedRGB,
+  getDomain,
+  DOMAIN_COLORS,
+  DOMAIN_DESCRIPTIONS,
   type Element,
   type ElementCategory,
 } from '../data/elements';
+
+type SpectrumMode = 'visible' | 'full';
 
 export class SpectraView {
   private container: HTMLElement;
   private selectedElement: Element | null = null;
   private spectrumCanvas: HTMLCanvasElement | null = null;
+  private spectrumMode: SpectrumMode = 'visible';
 
   constructor(container: HTMLElement) {
     this.container = container;
@@ -55,27 +67,21 @@ export class SpectraView {
   }
 
   private renderPeriodicTable(): string {
-    // Grille 18 colonnes × 10 lignes (7 principales + séparateur + lanthanides + actinides)
     const cells: string[] = [];
     const grid: (Element | null)[][] = Array.from({ length: 10 }, () => Array(18).fill(null));
 
     ELEMENTS.forEach((el) => {
       if (el.period <= 7 && el.group >= 1 && el.group <= 18) {
-        // Tableau principal
         grid[el.period - 1][el.group - 1] = el;
       } else if (el.period === 8) {
-        // Lanthanides : ligne 9 (index 8), colonnes 3-17
-        const lanthIndex = el.atomicNumber - 57; // 0-14
+        const lanthIndex = el.atomicNumber - 57;
         grid[8][2 + lanthIndex] = el;
       } else if (el.period === 9) {
-        // Actinides : ligne 10 (index 9), colonnes 3-17
-        const actIndex = el.atomicNumber - 89; // 0-14
+        const actIndex = el.atomicNumber - 89;
         grid[9][2 + actIndex] = el;
       }
     });
 
-    // Placeholders pour les lanthanides/actinides dans le tableau principal
-    // La (57) en période 6 groupe 3, Ac (89) en période 7 groupe 3
     const laPlaceholder = ELEMENTS.find((e) => e.symbol === 'La');
     const acPlaceholder = ELEMENTS.find((e) => e.symbol === 'Ac');
 
@@ -100,7 +106,6 @@ export class SpectraView {
       }
     }
 
-    // Ajouter les marqueurs de renvoi pour lanthanides/actinides dans le tableau principal
     if (laPlaceholder) {
       cells.push(`
         <button
@@ -133,6 +138,13 @@ export class SpectraView {
     return cells.join('');
   }
 
+  private getSpectrumRange(): { min: number; max: number } {
+    if (this.spectrumMode === 'full') {
+      return { min: UV_MIN, max: IR_MAX };
+    }
+    return { min: VISIBLE_MIN, max: VISIBLE_MAX };
+  }
+
   private renderSpectrumPanel(): string {
     if (!this.selectedElement) {
       return `
@@ -149,8 +161,62 @@ export class SpectraView {
     }
 
     const el = this.selectedElement;
+    const { min, max } = this.getSpectrumRange();
+    const range = max - min;
+
     const uvLines = el.lines.filter((l) => l.wavelength < VISIBLE_MIN);
+    const visibleLines = el.lines.filter((l) => l.wavelength >= VISIBLE_MIN && l.wavelength <= VISIBLE_MAX);
     const irLines = el.lines.filter((l) => l.wavelength > VISIBLE_MAX);
+
+    // Labels de l'axe des longueurs d'onde
+    const axisLabels = this.spectrumMode === 'full'
+      ? [
+          { pos: 0, label: `${UV_MIN}` },
+          { pos: (200 - UV_MIN) / range, label: '200' },
+          { pos: (UV_MAX - UV_MIN) / range, label: `${UV_MAX} UV` },
+          { pos: (500 - UV_MIN) / range, label: '500' },
+          { pos: (VISIBLE_MAX - UV_MIN) / range, label: `${VISIBLE_MAX}` },
+          { pos: (1000 - UV_MIN) / range, label: '1000' },
+          { pos: (1500 - UV_MIN) / range, label: '1500' },
+          { pos: 1, label: `${IR_MAX} IR` },
+        ]
+      : [
+          { pos: 0, label: `${VISIBLE_MIN} nm` },
+          { pos: (400 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '400' },
+          { pos: (450 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '450' },
+          { pos: (500 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '500' },
+          { pos: (550 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '550' },
+          { pos: (600 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '600' },
+          { pos: (650 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '650' },
+          { pos: (700 - VISIBLE_MIN) / (VISIBLE_MAX - VISIBLE_MIN), label: '700' },
+          { pos: 1, label: `${VISIBLE_MAX} nm` },
+        ];
+
+    // Labels de domaine
+    const domainLabels = this.spectrumMode === 'full'
+      ? `
+        <div class="spectrum-domain-bar">
+          <div class="domain-section domain-uv" style="width:${((UV_MAX - UV_MIN) / range) * 100}%">
+            <span>⬤ UV</span>
+          </div>
+          <div class="domain-section domain-visible" style="width:${((VISIBLE_MAX - VISIBLE_MIN) / range) * 100}%">
+            <span>Visible</span>
+          </div>
+          <div class="domain-section domain-ir" style="width:${((IR_MAX - IR_MIN) / range) * 100}%">
+            <span>IR ⬤</span>
+          </div>
+        </div>
+      `
+      : `
+        <div class="spectrum-domain-labels">
+          <span style="left:0%">Violet</span>
+          <span style="left:14%">Bleu</span>
+          <span style="left:30%">Vert</span>
+          <span style="left:50%">Jaune</span>
+          <span style="left:65%">Orange</span>
+          <span style="left:80%">Rouge</span>
+        </div>
+      `;
 
     return `
       <div class="spectrum-detail">
@@ -168,44 +234,55 @@ export class SpectraView {
 
         <p class="spectrum-description">${el.description}</p>
 
+        <div class="spectrum-mode-toggle">
+          <button class="mode-btn ${this.spectrumMode === 'visible' ? 'active' : ''}" data-mode="visible">
+            🌈 Visible
+          </button>
+          <button class="mode-btn ${this.spectrumMode === 'full' ? 'active' : ''}" data-mode="full">
+            🔭 UV + Visible + IR
+          </button>
+        </div>
+
         <div class="spectrum-display">
-          <h4>Spectre d'émission</h4>
+          <h4>Spectre d'émission ${this.spectrumMode === 'full' ? `(${UV_MIN}–${IR_MAX} nm)` : `(${VISIBLE_MIN}–${VISIBLE_MAX} nm)`}</h4>
           <canvas class="spectrum-canvas"></canvas>
           <div class="spectrum-wavelengths">
-            <span>${VISIBLE_MIN} nm</span>
-            <span>400</span>
-            <span>450</span>
-            <span>500</span>
-            <span>550</span>
-            <span>600</span>
-            <span>650</span>
-            <span>700</span>
-            <span>${VISIBLE_MAX} nm</span>
+            ${axisLabels.map((l) => `<span style="left:${l.pos * 100}%">${l.label}</span>`).join('')}
           </div>
-          <div class="spectrum-domain-labels">
-            <span style="left:0%">UV</span>
-            <span style="left:2%">Violet</span>
-            <span style="left:14%">Bleu</span>
-            <span style="left:30%">Vert</span>
-            <span style="left:50%">Jaune</span>
-            <span style="left:65%">Orange</span>
-            <span style="left:80%">Rouge</span>
-          </div>
+          ${domainLabels}
         </div>
+
+        ${
+          this.spectrumMode === 'full'
+            ? `<div class="domain-descriptions">
+                <div class="domain-desc" style="border-left-color:${DOMAIN_COLORS.UV}">
+                  <strong style="color:${DOMAIN_COLORS.UV}">⬤ UV</strong> ${DOMAIN_DESCRIPTIONS.UV}
+                </div>
+                <div class="domain-desc" style="border-left-color:${DOMAIN_COLORS.IR}">
+                  <strong style="color:${DOMAIN_COLORS.IR}">⬤ IR</strong> ${DOMAIN_DESCRIPTIONS.IR}
+                </div>
+              </div>`
+            : ''
+        }
 
         <div class="spectrum-lines-list">
           <h4>Raies d'émission (${el.lines.length})</h4>
           <div class="lines-grid">
             ${el.lines
               .map((line) => {
-                const inVisible = line.wavelength >= VISIBLE_MIN && line.wavelength <= VISIBLE_MAX;
-                const color = inVisible ? wavelengthToHex(line.wavelength) : '#666';
-                const domain = line.wavelength < VISIBLE_MIN ? 'UV' : line.wavelength > VISIBLE_MAX ? 'IR' : '';
+                const domain = getDomain(line.wavelength);
+                const color = this.spectrumMode === 'full'
+                  ? wavelengthToExtendedHex(line.wavelength)
+                  : domain === 'visible' ? wavelengthToHex(line.wavelength) : DOMAIN_COLORS[domain];
+                const domainBadge = domain !== 'visible'
+                  ? `<span class="line-domain" style="background:${DOMAIN_COLORS[domain]}22;color:${DOMAIN_COLORS[domain]};border:1px solid ${DOMAIN_COLORS[domain]}44">${domain}</span>`
+                  : '';
+                const inRange = line.wavelength >= min && line.wavelength <= max;
                 return `
-                  <div class="line-item">
+                  <div class="line-item ${!inRange ? 'line-out-of-range' : ''}">
                     <span class="line-swatch" style="background:${color};box-shadow:0 0 8px ${color}"></span>
                     <span class="line-wl">${line.wavelength.toFixed(2)} nm</span>
-                    ${domain ? `<span class="line-domain">${domain}</span>` : ''}
+                    ${domainBadge}
                     ${line.label ? `<span class="line-label">${line.label}</span>` : ''}
                     <span class="line-intensity" title="Intensité relative">
                       <span class="intensity-bar" style="width:${line.intensity * 100}%;background:${color}"></span>
@@ -215,14 +292,11 @@ export class SpectraView {
               })
               .join('')}
           </div>
-          ${
-            uvLines.length > 0 || irLines.length > 0
-              ? `<div class="spectrum-out-of-range">
-                  ${uvLines.length > 0 ? `<span>⬅ ${uvLines.length} raie(s) dans l'UV (&lt; ${VISIBLE_MIN} nm)</span>` : ''}
-                  ${irLines.length > 0 ? `<span>${irLines.length} raie(s) dans l'IR (&gt; ${VISIBLE_MAX} nm) ➡</span>` : ''}
-                </div>`
-              : ''
-          }
+          <div class="spectrum-domain-summary">
+            <span class="domain-chip" style="background:${DOMAIN_COLORS.UV}22;color:${DOMAIN_COLORS.UV}">UV: ${uvLines.length}</span>
+            <span class="domain-chip" style="background:${DOMAIN_COLORS.visible}22;color:${DOMAIN_COLORS.visible}">Visible: ${visibleLines.length}</span>
+            <span class="domain-chip" style="background:${DOMAIN_COLORS.IR}22;color:${DOMAIN_COLORS.IR}">IR: ${irLines.length}</span>
+          </div>
         </div>
 
         <div class="spectrum-fact">
@@ -240,7 +314,6 @@ export class SpectraView {
         const symbol = (cell as HTMLElement).dataset.symbol!;
         this.selectedElement = ELEMENTS.find((e) => e.symbol === symbol) || null;
 
-        // Mise à jour de la sélection visuelle
         this.container.querySelectorAll('.element-cell').forEach((c) =>
           c.classList.remove('selected')
         );
@@ -248,6 +321,16 @@ export class SpectraView {
 
         this.updateSpectrumPanel();
       });
+    });
+
+    // Toggle de mode spectre — délégation d'événement sur le panel
+    this.container.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement;
+      const modeBtn = target.closest('.mode-btn') as HTMLElement | null;
+      if (modeBtn) {
+        this.spectrumMode = (modeBtn.dataset.mode as SpectrumMode) || 'visible';
+        this.updateSpectrumPanel();
+      }
     });
   }
 
@@ -258,7 +341,6 @@ export class SpectraView {
     if (this.selectedElement) {
       this.spectrumCanvas = panel.querySelector('.spectrum-canvas');
       if (this.spectrumCanvas) {
-        // Attendre que le DOM soit à jour pour dessiner
         requestAnimationFrame(() => this.drawSpectrum());
       }
     }
@@ -269,8 +351,8 @@ export class SpectraView {
 
     const canvas = this.spectrumCanvas;
     const panel = canvas.parentElement!;
-    const width = panel.clientWidth - 32; // padding
-    const height = 120;
+    const width = panel.clientWidth - 32;
+    const height = 140;
     const dpr = window.devicePixelRatio || 1;
 
     canvas.width = width * dpr;
@@ -281,27 +363,62 @@ export class SpectraView {
     const ctx = canvas.getContext('2d')!;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Fond noir (espace)
+    const { min, max } = this.getSpectrumRange();
+    const range = max - min;
+    const isFull = this.spectrumMode === 'full';
+
+    // Fond noir
     ctx.fillStyle = '#000005';
     ctx.fillRect(0, 0, width, height);
 
-    // Bande de spectre continu en arrière-plan (très sombre)
-    const range = VISIBLE_MAX - VISIBLE_MIN;
+    // Bande de spectre continu en arrière-plan
     for (let x = 0; x < width; x++) {
-      const wl = VISIBLE_MIN + (x / width) * range;
-      const [r, g, b] = wavelengthToRGB(wl);
-      ctx.fillStyle = `rgb(${Math.round(r * 0.08)},${Math.round(g * 0.08)},${Math.round(b * 0.08)})`;
+      const wl = min + (x / width) * range;
+      const [r, g, b] = isFull ? wavelengthToExtendedRGB(wl) : wavelengthToRGB(wl);
+      ctx.fillStyle = `rgb(${Math.round(r * 0.1)},${Math.round(g * 0.1)},${Math.round(b * 0.1)})`;
       ctx.fillRect(x, 0, 1, height);
+    }
+
+    // Séparateurs de domaine (mode full)
+    if (isFull) {
+      const uvBoundaryX = ((VISIBLE_MIN - min) / range) * width;
+      const irBoundaryX = ((VISIBLE_MAX - min) / range) * width;
+
+      ctx.strokeStyle = 'rgba(139, 92, 246, 0.4)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.moveTo(uvBoundaryX, 0);
+      ctx.lineTo(uvBoundaryX, height);
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(239, 68, 68, 0.4)';
+      ctx.beginPath();
+      ctx.moveTo(irBoundaryX, 0);
+      ctx.lineTo(irBoundaryX, height);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Labels de domaine sur le canvas
+      ctx.font = '9px system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.7)';
+      ctx.fillText('UV', uvBoundaryX / 2, 14);
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+      ctx.fillText('VISIBLE', (uvBoundaryX + irBoundaryX) / 2, 14);
+      ctx.fillStyle = 'rgba(239, 68, 68, 0.7)';
+      ctx.fillText('IR', (irBoundaryX + width) / 2, 14);
     }
 
     // Raies d'émission
     const el = this.selectedElement;
     el.lines.forEach((line) => {
-      if (line.wavelength < VISIBLE_MIN || line.wavelength > VISIBLE_MAX) return;
+      if (line.wavelength < min || line.wavelength > max) return;
 
-      const x = ((line.wavelength - VISIBLE_MIN) / range) * width;
-      const [r, g, b] = wavelengthToRGB(line.wavelength);
+      const x = ((line.wavelength - min) / range) * width;
+      const [r, g, b] = isFull ? wavelengthToExtendedRGB(line.wavelength) : wavelengthToRGB(line.wavelength);
       const intensity = line.intensity;
+      const domain = getDomain(line.wavelength);
 
       // Halo de la raie
       const lineWidth = 2 + intensity * 4;
@@ -327,7 +444,7 @@ export class SpectraView {
 
       // Label de la raie
       if (line.label || intensity > 0.7) {
-        ctx.fillStyle = 'rgba(255,255,255,0.7)';
+        ctx.fillStyle = domain === 'visible' ? 'rgba(255,255,255,0.7)' : `rgba(${r},${g},${b},0.9)`;
         ctx.font = '9px system-ui, sans-serif';
         ctx.textAlign = 'center';
         const label = line.label || `${line.wavelength.toFixed(0)}`;
@@ -339,8 +456,11 @@ export class SpectraView {
     ctx.fillStyle = 'rgba(255,255,255,0.3)';
     ctx.font = '8px system-ui, sans-serif';
     ctx.textAlign = 'center';
-    for (let wl = 400; wl <= 700; wl += 50) {
-      const x = ((wl - VISIBLE_MIN) / range) * width;
+    const step = isFull ? 200 : 50;
+    const start = isFull ? 200 : 400;
+    const end = isFull ? 2000 : 700;
+    for (let wl = start; wl <= end; wl += step) {
+      const x = ((wl - min) / range) * width;
       ctx.fillRect(x, height - 14, 1, 4);
     }
 

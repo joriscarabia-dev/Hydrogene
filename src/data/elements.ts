@@ -1150,3 +1150,74 @@ export function wavelengthToHex(wavelength: number): string {
   const [r, g, b] = wavelengthToRGB(wavelength);
   return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
 }
+
+// === Extension UV / IR ===
+
+export const UV_MIN = 100; // nm — limite basse UV lointain
+export const UV_MAX = 380; // nm — frontière UV/visible
+export const IR_MIN = 750; // nm — frontière visible/IR
+export const IR_MAX = 2000; // nm — limite haute IR proche
+
+export type SpectralDomain = 'UV' | 'visible' | 'IR';
+
+export function getDomain(wavelength: number): SpectralDomain {
+  if (wavelength < VISIBLE_MIN) return 'UV';
+  if (wavelength > VISIBLE_MAX) return 'IR';
+  return 'visible';
+}
+
+/**
+ * Conversion longueur d'onde → couleur pour le spectre étendu (UV + visible + IR).
+ * UV : dégradé violet profond → bleu électrique (fausse couleur)
+ * Visible : couleurs réelles
+ * IR : dégradé rouge sombre → noir (fausse couleur thermique)
+ */
+export function wavelengthToExtendedRGB(wavelength: number): [number, number, number] {
+  // UV : 100-380nm → violet profond vers bleu électrique
+  if (wavelength < VISIBLE_MIN) {
+    const t = Math.max(0, Math.min(1, (wavelength - UV_MIN) / (UV_MAX - UV_MIN)));
+    // UV lointain (100nm) : violet très sombre (40, 0, 60)
+    // UV proche (380nm) : violet/bleu vif (120, 60, 255)
+    const r = Math.round(40 + t * 80);
+    const g = Math.round(0 + t * 60);
+    const b = Math.round(60 + t * 195);
+    return [r, g, b];
+  }
+
+  // IR : 750-2000nm → rouge sombre vers noir (chaleur)
+  if (wavelength > VISIBLE_MAX) {
+    const t = Math.max(0, Math.min(1, (wavelength - IR_MIN) / (IR_MAX - IR_MIN)));
+    // IR proche (750nm) : rouge vif (255, 40, 0)
+    // IR lointain (2000nm) : rouge très sombre (60, 0, 0)
+    const r = Math.round(255 - t * 195);
+    const g = Math.round(40 - t * 40);
+    const b = 0;
+    return [Math.max(0, r), Math.max(0, g), b];
+  }
+
+  // Visible : couleurs réelles
+  return wavelengthToRGB(wavelength);
+}
+
+export function wavelengthToExtendedHex(wavelength: number): string {
+  const [r, g, b] = wavelengthToExtendedRGB(wavelength);
+  return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+}
+
+export const DOMAIN_LABELS: Record<SpectralDomain, string> = {
+  UV: 'Ultraviolet',
+  visible: 'Visible',
+  IR: 'Infrarouge',
+};
+
+export const DOMAIN_COLORS: Record<SpectralDomain, string> = {
+  UV: '#8b5cf6',
+  visible: '#4dabf7',
+  IR: '#ef4444',
+};
+
+export const DOMAIN_DESCRIPTIONS: Record<SpectralDomain, string> = {
+  UV: 'Invisible à l\'œil nu. Responsable des coups de soleil, utilisé pour stériliser et révéler des fluorescence. Les étoiles chaudes émettent beaucoup d\'UV.',
+  visible: 'La seule partie du spectre que nos yeux détectent. Chaque élément y a ses raies caractéristiques.',
+  IR: 'Invisible à l\'œil nu. Associé à la chaleur. Utilisé dans les télécommandes, les caméras thermiques et l\'observation des étoiles froides et des nuages de poussière.',
+};

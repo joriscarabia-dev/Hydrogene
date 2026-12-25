@@ -830,6 +830,336 @@ body {
   color: var(--accent);
 }
 
+/* ---------- UV/IR Spectrum Mode ---------- */
+
+.spectrum-mode-toggle {
+  display: flex;
+  gap: 8px;
+  margin: 4px 0;
+}
+
+.mode-btn {
+  flex: 1;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  font-size: 0.8rem;
+  font-family: var(--font);
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.mode-btn:hover {
+  background: var(--bg-card-hover);
+  color: var(--text-primary);
+}
+
+.mode-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+
+.spectrum-wavelengths {
+  position: relative;
+  height: 16px;
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+.spectrum-wavelengths span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.spectrum-wavelengths span:first-child {
+  transform: none;
+}
+
+.spectrum-wavelengths span:last-child {
+  transform: translateX(-100%);
+}
+
+.spectrum-domain-bar {
+  display: flex;
+  height: 24px;
+  border-radius: 6px;
+  overflow: hidden;
+  margin-top: 6px;
+  border: 1px solid var(--border);
+}
+
+.domain-section {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+
+.domain-uv {
+  background: linear-gradient(90deg, #1a0a2e, #2d1b4e, #4c1d95);
+  color: #a78bfa;
+}
+
+.domain-visible {
+  background: linear-gradient(90deg, #4c1d95, #1e3a5f, #1a4d2e, #4d4a1a, #5f3a1e, #4d1a1a);
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.domain-ir {
+  background: linear-gradient(90deg, #4d1a1a, #2e0a0a, #1a0505);
+  color: #f87171;
+}
+
+.domain-descriptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.domain-desc {
+  padding: 8px 12px;
+  background: var(--bg-secondary);
+  border-left: 3px solid;
+  border-radius: 0 8px 8px 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.domain-chip {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 12px;
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-right: 6px;
+}
+
+.spectrum-domain-summary {
+  margin-top: 8px;
+  display: flex;
+  gap: 4px;
+}
+
+.line-out-of-range {
+  opacity: 0.4;
+}
+
+.line-domain {
+  font-size: 0.65rem;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-weight: 600;
+}
+
+/* ---------- Cosmic Observer ---------- */
+
+.observer-view {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.observer-header h2 {
+  font-size: 1.4rem;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.observer-header p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.observer-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+}
+
+.observer-scale-display {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg-card);
+  font-size: 0.85rem;
+}
+
+.scale-size {
+  color: var(--accent);
+  font-weight: 600;
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.scale-light {
+  color: #ffdc64;
+  font-size: 0.8rem;
+}
+
+.observer-canvas-wrapper {
+  position: relative;
+  width: 100%;
+  height: 500px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #000;
+}
+
+.observer-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: crosshair;
+}
+
+.observer-scene-label {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  pointer-events: none;
+}
+
+.scene-name {
+  display: block;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+}
+
+.scene-note {
+  display: block;
+  font-size: 0.75rem;
+  color: rgba(255, 255, 255, 0.5);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  margin-top: 2px;
+}
+
+.observer-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 8px;
+}
+
+.observer-slider {
+  flex: 1;
+  height: 6px;
+  -webkit-appearance: none;
+  appearance: none;
+  border-radius: 3px;
+  background: linear-gradient(
+    90deg,
+    #1a0533,
+    #0a1530,
+    #0a2a2a,
+    #3a5a2a,
+    #1a5aaa,
+    #1a0a3a,
+    #0a0518,
+    #000002
+  );
+  outline: none;
+  cursor: pointer;
+}
+
+.observer-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 12px rgba(77, 171, 247, 0.6);
+  cursor: grab;
+}
+
+.observer-slider::-moz-range-thumb {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  border: 3px solid var(--accent);
+  box-shadow: 0 0 12px rgba(77, 171, 247, 0.6);
+  cursor: grab;
+}
+
+.observer-scale-labels {
+  display: flex;
+  justify-content: space-between;
+  padding: 0 52px;
+  font-size: 0.7rem;
+  color: var(--text-muted);
+}
+
+.observer-info-panel {
+  min-height: 80px;
+  border-radius: 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  padding: 16px 20px;
+  display: flex;
+  align-items: center;
+}
+
+.observer-info-card {
+  width: 100%;
+}
+
+.observer-info-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.observer-info-header h3 {
+  font-size: 1.05rem;
+  font-weight: 600;
+}
+
+.observer-info-scale {
+  font-size: 0.8rem;
+  color: var(--accent);
+  font-family: 'SF Mono', 'Fira Code', monospace;
+}
+
+.observer-note {
+  color: var(--text-secondary);
+  font-size: 0.88rem;
+  line-height: 1.6;
+  margin-bottom: 10px;
+}
+
+.observer-progress-bar {
+  height: 4px;
+  background: var(--border);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.observer-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent), #9775fa);
+  border-radius: 2px;
+  transition: width 0.1s linear;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 768px) {
